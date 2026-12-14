@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Monitor Rural · Multi-Localidad (v6)</title>
+  <title>Monitor Rural · Multi-Localidad y Validación de Campo (v7)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
   <style>
@@ -13,7 +13,7 @@
       --bg-card-alt: #1e293b;
       --text-main: #f8fafc;
       --text-muted: #94a3b8;
-      --border-subtle: rgba(148, 163, 184, 0.16);
+      --border-subtle: rgba(148, 163, 184, 0.18);
     }
     body.solar-mode {
       --bg-main: #f8fafc;
@@ -24,6 +24,7 @@
       --border-subtle: rgba(15, 23, 42, 0.22);
     }
     body {
+      margin: 0;
       background-color: var(--bg-main);
       color: var(--text-main);
       font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -46,15 +47,52 @@
       font-weight: 700;
       border-color: #38bdf8;
     }
-    body.solar-mode .loc-btn-active, body.solar-mode .veh-btn-active {
-      background-color: #0284c7;
+
+    /* Alto contraste explícito para modo Sol / Campo */
+    body.solar-mode .loc-btn-active,
+    body.solar-mode .veh-btn-active {
+      background-color: #0369a1;
       color: #ffffff;
-      border-color: #0369a1;
+      border-color: #075985;
     }
+    body.solar-mode .text-sky-400,
+    body.solar-mode .text-sky-300,
+    body.solar-mode .text-sky-200 {
+      color: #0369a1 !important;
+    }
+    body.solar-mode .text-emerald-400,
+    body.solar-mode .text-emerald-300 {
+      color: #047857 !important;
+    }
+    body.solar-mode .text-amber-400,
+    body.solar-mode .text-amber-300 {
+      color: #b45309 !important;
+    }
+    body.solar-mode .text-rose-400,
+    body.solar-mode .text-rose-300 {
+      color: #be123c !important;
+    }
+    body.solar-mode .text-slate-200,
+    body.solar-mode .text-slate-300 {
+      color: #1e293b !important;
+    }
+    body.solar-mode .bg-slate-700\/80,
+    body.solar-mode .bg-slate-700\/50,
+    body.solar-mode .bg-slate-700 {
+      background-color: #e2e8f0 !important;
+      color: #0f172a !important;
+    }
+
+    /* Fallback estructural mínimo si Tailwind CDN falla offline */
+    .fallback-container { max-width: 80rem; margin: 0 auto; padding: 1.25rem; }
+    .fallback-stack > * + * { margin-top: 1.25rem; }
+    .rounded-2xl { border-radius: 1rem; }
+    .rounded-xl { border-radius: 0.75rem; }
+    .hidden { display: none; }
   </style>
 </head>
 <body class="min-h-screen antialiased">
-  <div id="app" class="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+  <div id="app" class="fallback-container fallback-stack max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
     <!-- Encabezado y controles -->
     <header class="surface-card rounded-2xl p-5 flex flex-col gap-4">
       <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
@@ -67,10 +105,10 @@
             <span id="connStatus" class="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">Online</span>
           </div>
           <h1 class="text-2xl sm:text-3xl font-bold tracking-tight mt-1">
-            Monitor Rural <span id="headerLocationTitle" class="text-sky-400">Cafferata</span> <span class="text-xs font-semibold px-2 py-0.5 rounded-md surface-alt align-middle">v6</span>
+            Monitor Rural <span id="headerLocationTitle" class="text-sky-400">Cafferata</span> <span class="text-xs font-semibold px-2 py-0.5 rounded-md surface-alt align-middle">v7</span>
           </h1>
           <p class="text-sm muted-text mt-1">
-            Incluye <span class="font-medium">2 días previos de referencia</span>, pronóstico multi-modelo, secado por <span class="font-medium">ET₀</span>, calibración por vehículo y cambio dinámico de localidad.
+            Memoria hídrica de <span class="font-medium">14 días previos</span>, conteo de modelos por día, detección de ventana fuera de rango y <span class="font-medium">carga de dato real de campo</span>.
           </p>
         </div>
 
@@ -123,7 +161,7 @@
         </div>
       </div>
 
-      <!-- Resultados de búsqueda de localidad (si hay coincidencias) -->
+      <!-- Resultados de búsqueda de localidad -->
       <div id="searchResultsBox" class="hidden surface-alt rounded-xl p-3 text-xs space-y-2">
         <div class="flex items-center justify-between">
           <span class="font-semibold text-sky-400">Resultados encontrados en Argentina:</span>
@@ -133,16 +171,21 @@
       </div>
     </header>
 
-    <!-- Aviso de criterio de validez vs observación en campo -->
-    <section class="surface-alt rounded-2xl p-4 text-xs leading-relaxed">
-      <strong class="text-sky-400">Nota de validez operativa:</strong>
-      Los datos provienen de modelos numéricos de grilla (ECMWF, GFS, ICON, GEM) y reanálisis vía Open-Meteo para las coordenadas de la localidad activa. Son válidos como estimación regional de modelo, <strong>no</strong> como medición de pluviómetro en el campo: ante un reporte directo en el establecimiento (por ej., 45 mm y barro), prevalece siempre la observación en terreno.
+    <!-- Aviso de criterio de validez y alcance de modelos -->
+    <section class="surface-alt rounded-2xl p-4 text-xs leading-relaxed flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+      <div>
+        <strong class="text-sky-400">Criterio operativo:</strong>
+        El balance hídrico parte de <strong>14 días previos</strong> para capturar lluvias recientes. Los modelos tienen distinto alcance (ECMWF 15d, GFS 16d, ICON ~7d, GEM 10d): cada día indica cuántos modelos aportan dato real. Si cargás la <strong>lluvia o estado real del campo</strong> en el inspector, ese dato reemplaza al modelo.
+      </div>
+      <span id="windowRangeNotice" class="px-3 py-1.5 rounded-xl bg-amber-500/15 text-amber-300 border border-amber-500/30 font-medium shrink-0">
+        Verificando ventana 4–11...
+      </span>
     </section>
 
     <!-- Barra de estado de modelos, frescura y umbrales activos -->
     <section aria-live="polite" class="surface-card rounded-2xl p-4 flex flex-col md:flex-row md:items-center md:justify-between gap-3 text-xs">
       <div class="flex flex-wrap items-center gap-2" id="modelBadges">
-        <span class="muted-text font-medium mr-1">Modelos:</span>
+        <span class="muted-text font-medium mr-1">Fuentes:</span>
       </div>
       <div class="flex flex-wrap items-center gap-4 muted-text">
         <span id="freshnessLabel">Frescura: verificando...</span>
@@ -150,82 +193,131 @@
       </div>
     </section>
 
-    <!-- Bento Grid Principal: Veredicto Hero + Inspector de Día -->
+    <!-- Bento Grid Principal: Veredicto Hero + Inspector con Override de Campo -->
     <section class="grid grid-cols-1 lg:grid-cols-12 gap-4">
-      <div id="heroVerdictCard" class="lg:col-span-7 surface-card rounded-2xl p-6 flex flex-col justify-between">
+      <div id="heroVerdictCard" class="lg:col-span-6 surface-card rounded-2xl p-6 flex flex-col justify-between">
         <div>
           <div class="flex flex-wrap items-center justify-between gap-2">
             <span id="heroLocationCaption" class="text-xs uppercase tracking-wider font-semibold muted-text">Diagnóstico Operativo · Cafferata (10 km)</span>
             <span id="heroBadge" class="px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wide bg-slate-700 text-slate-200">Evaluando...</span>
           </div>
-          <h2 id="heroTitle" class="text-2xl sm:text-3xl font-bold mt-3">Cargando serie previa y pronóstico...</h2>
+          <h2 id="heroTitle" class="text-2xl sm:text-3xl font-bold mt-3">Cargando 14 días previos y pronóstico...</h2>
           <p id="heroSummary" class="text-sm muted-text mt-2 leading-relaxed">
-            Consultando grillas oficiales y evaluando días anteriores junto con el pronóstico para entender la evolución del suelo.
+            Consultando grillas oficiales y reconstruyendo humedad antecedente de las últimas dos semanas.
           </p>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-6 pt-4 border-t border-slate-700/40">
           <div class="surface-alt rounded-xl p-3">
-            <div class="text-xs muted-text">Mejor día ventana (4–11)</div>
+            <div id="bestDayLabel" class="text-xs muted-text">Mejor día ventana (4–11)</div>
             <div id="bestWindowDay" class="text-base font-bold mt-0.5">—</div>
           </div>
           <div class="surface-alt rounded-xl p-3">
-            <div class="text-xs muted-text">Pico agua ef. (ventana)</div>
+            <div id="maxWaterLabel" class="text-xs muted-text">Pico agua ef.</div>
             <div id="maxWindowWater" class="text-base font-bold mt-0.5">—</div>
           </div>
           <div class="surface-alt rounded-xl p-3">
-            <div class="text-xs muted-text">Consenso / Dispersión</div>
-            <div id="modelConsensus" class="text-base font-bold mt-0.5">—</div>
+            <div class="text-xs muted-text">Acumulado 14d previos</div>
+            <div id="antecedent14dLabel" class="text-base font-bold mt-0.5">—</div>
           </div>
         </div>
       </div>
 
-      <!-- Inspector de Día Seleccionado -->
-      <div class="lg:col-span-5 surface-card rounded-2xl p-6 flex flex-col justify-between">
+      <!-- Inspector de Día + Carga de Dato Real de Campo -->
+      <div class="lg:col-span-6 surface-card rounded-2xl p-6 flex flex-col justify-between space-y-4">
         <div>
           <div class="flex items-center justify-between gap-2">
-            <span class="text-xs uppercase tracking-wider font-semibold muted-text">Inspector de Día</span>
+            <span class="text-xs uppercase tracking-wider font-semibold muted-text">Inspector de Día & Validación en Campo</span>
             <span id="inspectedStatus" class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-700 text-slate-200">—</span>
           </div>
           <h3 id="inspectedDateTitle" class="text-xl font-bold mt-2">Seleccioná un día</h3>
           <p id="inspectedReason" class="text-xs muted-text mt-1 leading-relaxed">
-            Hacé clic en cualquier barra del gráfico o fila de la tabla (incluidos los 2 días anteriores a hoy) para inspeccionar.
+            Por defecto abre en el día de hoy. Hacé clic en cualquier día de la tabla o gráfico para inspeccionar o cargar datos del pluviómetro.
           </p>
         </div>
 
-        <div class="grid grid-cols-2 gap-3 mt-4">
-          <div class="surface-alt rounded-xl p-3">
-            <div class="text-xs muted-text">Agua efectiva retenida</div>
-            <div id="inspectedEffectiveMm" class="text-lg font-bold mt-0.5">—</div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          <div class="surface-alt rounded-xl p-2.5">
+            <div class="text-xs muted-text">Agua efectiva</div>
+            <div id="inspectedEffectiveMm" class="text-base font-bold mt-0.5">—</div>
           </div>
-          <div class="surface-alt rounded-xl p-3">
-            <div class="text-xs muted-text">Lluvia del día (modelo)</div>
-            <div id="inspectedDayRain" class="text-lg font-bold mt-0.5">—</div>
+          <div class="surface-alt rounded-xl p-2.5">
+            <div class="text-xs muted-text">Lluvia día</div>
+            <div id="inspectedDayRain" class="text-base font-bold mt-0.5">—</div>
           </div>
-          <div class="surface-alt rounded-xl p-3">
-            <div class="text-xs muted-text">Acumulado 3 días previos</div>
-            <div id="inspectedPrev3Rain" class="text-lg font-bold mt-0.5">—</div>
+          <div class="surface-alt rounded-xl p-2.5">
+            <div class="text-xs muted-text">Previos 3d</div>
+            <div id="inspectedPrev3Rain" class="text-base font-bold mt-0.5">—</div>
           </div>
-          <div class="surface-alt rounded-xl p-3">
-            <div class="text-xs muted-text">Secado ET₀ / Viento</div>
-            <div id="inspectedEt0" class="text-lg font-bold mt-0.5">—</div>
+          <div class="surface-alt rounded-xl p-2.5">
+            <div class="text-xs muted-text">Modelos / ET₀</div>
+            <div id="inspectedModelsEt0" class="text-base font-bold mt-0.5">—</div>
           </div>
         </div>
+
+        <!-- Formulario de Observación Real en Campo para el día seleccionado -->
+        <form id="fieldOverrideForm" class="surface-alt rounded-xl p-3.5 space-y-2.5 text-xs">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-sky-400">Observación real en terreno para <span id="overrideDateLabel">este día</span></span>
+            <button id="btnClearOverride" type="button" class="text-rose-400 hover:underline cursor-pointer hidden">Quitar dato de campo</button>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <div>
+              <label for="overrideRainInput" class="block muted-text mb-1">Pluviómetro (mm)</label>
+              <input
+                id="overrideRainInput"
+                type="number"
+                step="0.5"
+                min="0"
+                max="500"
+                placeholder="Ej. 45"
+                class="w-full px-2.5 py-1.5 rounded-lg surface-card text-xs focus:outline-none focus:ring-2 focus:ring-sky-500"
+              />
+            </div>
+            <div>
+              <label for="overrideStatusSelect" class="block muted-text mb-1">Estado real camino</label>
+              <select
+                id="overrideStatusSelect"
+                class="w-full px-2.5 py-1.5 rounded-lg surface-card text-xs focus:outline-none focus:ring-2 focus:ring-sky-500"
+              >
+                <option value="AUTO">Automático (cálculo)</option>
+                <option value="TRANSITABLE">Forzar TRANSITABLE</option>
+                <option value="PRECAUCIÓN">Forzar PRECAUCIÓN</option>
+                <option value="INTRANSITABLE">Forzar INTRANSITABLE</option>
+              </select>
+            </div>
+            <div>
+              <label for="overrideNoteInput" class="block muted-text mb-1">Nota del encargado</label>
+              <input
+                id="overrideNoteInput"
+                type="text"
+                placeholder="Ej. Barro pesado en bajos"
+                class="w-full px-2.5 py-1.5 rounded-lg surface-card text-xs focus:outline-none focus:ring-2 focus:ring-sky-500"
+              />
+            </div>
+          </div>
+          <div class="flex items-center justify-between pt-1">
+            <span class="muted-text text-[11px]">La lluvia cargada recalcula el secado de los días siguientes.</span>
+            <button type="submit" class="px-3 py-1.5 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-xs transition cursor-pointer">
+              Aplicar dato de campo
+            </button>
+          </div>
+        </form>
       </div>
     </section>
 
-    <!-- Cronograma Visual: 2 días previos + Hoy + Pronóstico -->
+    <!-- Cronograma Visual -->
     <section class="surface-card rounded-2xl p-5">
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
         <div>
           <h2 id="forecastChartTitle" class="text-lg font-bold">Serie Continua: 2 Días Previos, Hoy y Pronóstico</h2>
           <p class="text-xs muted-text">
-            <span class="font-semibold">[Prev]</span> = 2 días anteriores a hoy · <span class="text-amber-300 font-semibold">[Hoy]</span> = día actual · <span class="text-sky-400 font-semibold">[V]</span> = ventana mensual (días 4 al 11).
+            <span class="font-semibold">[Prev]</span> = últimos 2 días · <span class="text-amber-300 font-semibold">[Hoy]</span> = día actual · <span class="text-sky-400 font-semibold">[V]</span> = ventana (días 4–11) · <span class="text-emerald-400 font-semibold">[Campo]</span> = dato cargado manualmente.
           </p>
         </div>
         <div id="legendThresholds" class="flex flex-wrap items-center gap-3 text-xs"></div>
       </div>
-      <div class="h-72 w-full">
+      <div id="forecastChartWrapper" class="h-72 w-full">
         <canvas id="forecastChart"></canvas>
       </div>
     </section>
@@ -233,19 +325,19 @@
     <!-- Tabla Detallada -->
     <section class="surface-card rounded-2xl p-5">
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3">
-        <h2 class="text-lg font-bold">Detalle Diario (2 Días Previos + Pronóstico)</h2>
-        <span class="text-xs muted-text">Permite contrastar los días anteriores con el pronóstico en curso</span>
+        <h2 class="text-lg font-bold">Detalle Diario (2 Días Previos + Pronóstico 16 Días)</h2>
+        <span class="text-xs muted-text">Balance hídrico calculado con arrastre real de los 14 días anteriores</span>
       </div>
       <div class="overflow-x-auto">
         <table class="w-full text-left border-collapse text-sm">
           <thead>
             <tr class="border-b border-slate-700/50 text-xs uppercase muted-text">
               <th class="py-2.5 px-3">Fecha</th>
-              <th class="py-2.5 px-3">Tramo / Ventana</th>
+              <th class="py-2.5 px-3">Tramo / Origen</th>
               <th class="py-2.5 px-3">Estado</th>
               <th class="py-2.5 px-3">Agua Ef.</th>
-              <th class="py-2.5 px-3">Lluvia Día</th>
-              <th class="py-2.5 px-3">Dispersión</th>
+              <th class="py-2.5 px-3">Lluvia Día (Pico)</th>
+              <th class="py-2.5 px-3">Modelos</th>
               <th class="py-2.5 px-3">Prev. 3d</th>
               <th class="py-2.5 px-3">ET₀</th>
               <th class="py-2.5 px-3">Viento</th>
@@ -262,11 +354,11 @@
         <div>
           <h2 id="historyChartTitle" class="text-lg font-bold">Climatología Histórica (2021–2025 · Copernicus ERA5)</h2>
           <p class="text-xs muted-text">
-            Precipitación media mensual histórica para la localidad seleccionada.
+            Precipitación media mensual histórica para contexto estacional.
           </p>
         </div>
       </div>
-      <div class="h-64 w-full">
+      <div id="historyChartWrapper" class="h-64 w-full">
         <canvas id="historyChart"></canvas>
       </div>
     </section>
@@ -280,31 +372,27 @@
             Coordenadas activas: <span class="font-mono">lat -33.4333, lon -62.0833</span> (Cafferata, Santa Fe, Argentina).
           </p>
         </div>
-        <span class="muted-text">SPA 100% Client-Side · Multi-Localidad + Geocoding</span>
+        <span class="muted-text">SPA 100% Client-Side · v7 Auditada</span>
       </div>
 
       <div class="grid grid-cols-1 md:grid-cols-2 gap-4 muted-text">
         <div>
-          <h3 class="font-semibold text-slate-200 mb-1.5" id="sourcesHeading">Modelos Numéricos, Geocoding y Reanálisis</h3>
+          <h3 class="font-semibold text-slate-200 mb-1.5">Modelos Numéricos, Geocoding y Reanálisis</h3>
           <ul class="space-y-1 list-disc list-inside">
-            <li><strong>ECMWF (IFS):</strong> <a href="https://www.ecmwf.int/" target="_blank" rel="noopener noreferrer" class="text-sky-400 underline">ecmwf.int</a> — Centro Europeo de Previsiones Meteorológicas a Plazo Medio.</li>
-            <li><strong>NOAA / NCEP (GFS):</strong> <a href="https://www.ncei.noaa.gov/products/weather-climate-models/global-forecast" target="_blank" rel="noopener noreferrer" class="text-sky-400 underline">ncei.noaa.gov</a> — Global Forecast System (EE.UU.).</li>
-            <li><strong>DWD (ICON Global):</strong> <a href="https://www.dwd.de/EN/ourservices/nwp_forecast_data/nwp_forecast_data.html" target="_blank" rel="noopener noreferrer" class="text-sky-400 underline">dwd.de</a> — Servicio Meteorológico Alemán.</li>
-            <li><strong>ECCC / MSC (GEM Global):</strong> <a href="https://weather.gc.ca/" target="_blank" rel="noopener noreferrer" class="text-sky-400 underline">weather.gc.ca</a> — Global Environmental Multiscale Model (Canadá).</li>
-            <li><strong>Copernicus ERA5-Land:</strong> <a href="https://cds.climate.copernicus.eu/" target="_blank" rel="noopener noreferrer" class="text-sky-400 underline">cds.climate.copernicus.eu</a> — Reanálisis climático histórico.</li>
-            <li><strong>Open-Meteo (Pronóstico, Histórico y Geocoding):</strong> <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer" class="text-sky-400 underline">open-meteo.com</a> — Búsqueda de localidades y series abiertas sin clave API.</li>
+            <li><strong>ECMWF (IFS, hasta 15d):</strong> <a href="https://www.ecmwf.int/" target="_blank" rel="noopener noreferrer" class="text-sky-400 underline">ecmwf.int</a></li>
+            <li><strong>NOAA / NCEP (GFS, hasta 16d):</strong> <a href="https://www.ncei.noaa.gov/products/weather-climate-models/global-forecast" target="_blank" rel="noopener noreferrer" class="text-sky-400 underline">ncei.noaa.gov</a></li>
+            <li><strong>DWD (ICON Global, ~7.5d):</strong> <a href="https://www.dwd.de/EN/ourservices/nwp_forecast_data/nwp_forecast_data.html" target="_blank" rel="noopener noreferrer" class="text-sky-400 underline">dwd.de</a></li>
+            <li><strong>ECCC / MSC (GEM Global, 10d):</strong> <a href="https://weather.gc.ca/" target="_blank" rel="noopener noreferrer" class="text-sky-400 underline">weather.gc.ca</a></li>
+            <li><strong>Copernicus ERA5-Land (2021–2025):</strong> <a href="https://cds.climate.copernicus.eu/" target="_blank" rel="noopener noreferrer" class="text-sky-400 underline">cds.climate.copernicus.eu</a></li>
+            <li><strong>Open-Meteo API & Geocoding:</strong> <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer" class="text-sky-400 underline">open-meteo.com</a></li>
           </ul>
         </div>
         <div>
-          <h3 class="font-semibold text-slate-200 mb-1.5" id="methodHeading">Criterio de Calibración v6 por Vehículo y Localidad</h3>
-          <p>
-            Al seleccionar una localidad predefinida (<strong>Cafferata</strong> o <strong>Pergamino</strong>) o buscar otra ciudad (como <strong>Bolívar, Buenos Aires</strong>), la aplicación toma las coordenadas correspondientes y recalcula toda la serie de 2 días previos, pronóstico y climatología histórica de 5 años.
+          <h3 class="font-semibold text-slate-200 mb-1.5">Reglas de Decisión y Calibración Empírica v7</h3>
+          <p id="footerCalibrationIntro">
+            Los umbrales son parámetros empíricos orientativos para caminos rurales pampeanos de tierra sin consolidar (no reemplazan ensayos geotécnicos ni observación directa). El balance hídrico arrastra los <strong>14 días anteriores</strong> con decaimiento por evaporación (<span class="font-mono">ET₀</span> + viento):
           </p>
-          <ul class="mt-1.5 space-y-0.5 list-disc list-inside">
-            <li><strong>Auto / Sedán (4x2):</strong> Precaución desde 6 mm ef. · Intransitable desde 20 mm ef. (o ≥ 12 mm diarios).</li>
-            <li><strong>SUV / Pick-up (4x2):</strong> Precaución desde 8 mm ef. · Intransitable desde 25 mm ef. (o ≥ 15 mm diarios).</li>
-            <li><strong>4x4 / Alta:</strong> Precaución desde 14 mm ef. · Intransitable desde 38 mm ef. (o ≥ 24 mm diarios).</li>
-          </ul>
+          <ul id="footerThresholdsList" class="mt-1.5 space-y-0.5 list-disc list-inside"></ul>
         </div>
       </div>
     </footer>
@@ -328,11 +416,12 @@
       }
     ];
 
-    const CACHE_KEY_PREFIX = "cafferata_rural_v6_cache_";
-    const PREF_VEHICLE_KEY = "cafferata_rural_v6_vehicle";
-    const PREF_LOCATION_KEY = "cafferata_rural_v6_location";
-    const CUSTOM_LOCATIONS_KEY = "cafferata_rural_v6_custom_locations";
-    const REQUEST_TIMEOUT_MS = 9000;
+    const CACHE_KEY_PREFIX = "cafferata_rural_v7_cache_";
+    const OVERRIDES_KEY_PREFIX = "cafferata_rural_v7_overrides_";
+    const PREF_VEHICLE_KEY = "cafferata_rural_v7_vehicle";
+    const PREF_LOCATION_KEY = "cafferata_rural_v7_location";
+    const CUSTOM_LOCATIONS_KEY = "cafferata_rural_v7_custom_locations";
+    const REQUEST_TIMEOUT_MS = 9500;
 
     const VEHICLE_PROFILES = {
       auto4x2: {
@@ -359,10 +448,10 @@
     };
 
     const MODELS = [
-      { id: "ecmwf_ifs025", label: "ECMWF", endpoint: "https://api.open-meteo.com/v1/ecmwf" },
-      { id: "gfs_seamless", label: "GFS", endpoint: "https://api.open-meteo.com/v1/gfs" },
-      { id: "icon_seamless", label: "ICON", endpoint: "https://api.open-meteo.com/v1/dwd-icon" },
-      { id: "gem_global", label: "GEM", endpoint: "https://api.open-meteo.com/v1/gem" }
+      { id: "ecmwf_ifs025", label: "ECMWF", horizon: "15d", endpoint: "https://api.open-meteo.com/v1/ecmwf" },
+      { id: "gfs_seamless", label: "GFS", horizon: "16d", endpoint: "https://api.open-meteo.com/v1/gfs" },
+      { id: "icon_seamless", label: "ICON", horizon: "7.5d", endpoint: "https://api.open-meteo.com/v1/dwd-icon" },
+      { id: "gem_global", label: "GEM", horizon: "10d", endpoint: "https://api.open-meteo.com/v1/gem" }
     ];
 
     function loadCustomLocations() {
@@ -397,7 +486,8 @@
       location: loadInitialLocation(),
       rawDays: [],
       days: [],
-      selectedIndex: 0,
+      antecedent14dRain: 0,
+      selectedIndex: -1,
       vehicle: localStorage.getItem(PREF_VEHICLE_KEY) || "suv4x2",
       modelStatuses: {},
       fetchedAt: null,
@@ -410,9 +500,40 @@
 
     let forecastChartInstance = null;
     let historyChartInstance = null;
+    let activeRequestId = 0;
+    let currentLoadController = null;
+
+    function getLocationKeySuffix(loc) {
+      return `${loc.lat.toFixed(4)}_${loc.lon.toFixed(4)}`;
+    }
 
     function getLocationCacheKey(loc) {
-      return `${CACHE_KEY_PREFIX}${loc.lat.toFixed(4)}_${loc.lon.toFixed(4)}`;
+      return `${CACHE_KEY_PREFIX}${getLocationKeySuffix(loc)}`;
+    }
+
+    function getOverridesKey(loc) {
+      return `${OVERRIDES_KEY_PREFIX}${getLocationKeySuffix(loc)}`;
+    }
+
+    function loadFieldOverrides(loc) {
+      try {
+        const parsed = JSON.parse(localStorage.getItem(getOverridesKey(loc)) || "{}");
+        return parsed && typeof parsed === "object" ? parsed : {};
+      } catch (_e) {
+        return {};
+      }
+    }
+
+    function saveFieldOverride(loc, dateStr, overrideObj) {
+      const all = loadFieldOverrides(loc);
+      if (!overrideObj) {
+        delete all[dateStr];
+      } else {
+        all[dateStr] = overrideObj;
+      }
+      try {
+        localStorage.setItem(getOverridesKey(loc), JSON.stringify(all));
+      } catch (_e) {}
     }
 
     function getTodayBuenosAiresIso() {
@@ -422,6 +543,16 @@
     function safeNum(val, fallback = 0) {
       const n = Number(val);
       return Number.isFinite(n) ? n : fallback;
+    }
+
+    function renderFooterThresholds() {
+      const list = document.getElementById("footerThresholdsList");
+      list.innerHTML = Object.values(VEHICLE_PROFILES)
+        .map(
+          (p) =>
+            `<li><strong>${p.label}:</strong> Precaución desde ${p.cautionEff} mm ef. (o ≥ ${p.cautionDayRain} mm diarios) · Intransitable desde ${p.dangerEff} mm ef. (o ≥ ${p.dangerDayRain} mm diarios).</li>`
+        )
+        .join("");
     }
 
     function renderLocationButtons() {
@@ -471,7 +602,7 @@
         lat: Number(loc.lat),
         lon: Number(loc.lon)
       };
-      state.selectedIndex = 0;
+      state.selectedIndex = -1;
 
       try {
         localStorage.setItem(PREF_LOCATION_KEY, JSON.stringify(state.location));
@@ -552,12 +683,13 @@
 
       const prof = VEHICLE_PROFILES[state.vehicle];
       document.getElementById("thresholdSummary").textContent =
-        `${prof.label}: Precaución ≥ ${prof.cautionEff} mm · Intransitable ≥ ${prof.dangerEff} mm ef.`;
+        `${prof.label}: Precaución ≥ ${prof.cautionEff} mm ef. / ${prof.cautionDayRain} mm día · Intransitable ≥ ${prof.dangerEff} mm ef. / ${prof.dangerDayRain} mm día`;
 
       document.getElementById("legendThresholds").innerHTML = `
         <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-emerald-500 inline-block"></span> Transitable (&lt; ${prof.cautionEff} mm)</span>
         <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-amber-400 inline-block"></span> Precaución (${prof.cautionEff}–${prof.dangerEff - 1} mm)</span>
         <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-rose-500 inline-block"></span> Intransitable (≥ ${prof.dangerEff} mm)</span>
+        <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-slate-500 inline-block"></span> Sin datos</span>
       `;
     }
 
@@ -589,7 +721,7 @@
 
     function renderModelBadges() {
       const container = document.getElementById("modelBadges");
-      container.innerHTML = '<span class="muted-text font-medium mr-1">Modelos:</span>';
+      container.innerHTML = '<span class="muted-text font-medium mr-1">Fuentes:</span>';
       for (const m of MODELS) {
         const st = state.modelStatuses[m.id] || "pendiente";
         let badgeClass = "bg-slate-700/50 text-slate-300 border-slate-600/40";
@@ -603,65 +735,106 @@
         }
         const span = document.createElement("span");
         span.className = `px-2 py-0.5 rounded-full border font-medium ${badgeClass}`;
-        span.textContent = `${icon} ${m.label}`;
+        span.textContent = `${icon} ${m.label} (${m.horizon})`;
         container.appendChild(span);
       }
     }
 
-    async function fetchWithTimeout(url, timeoutMs = REQUEST_TIMEOUT_MS) {
+    async function fetchWithTimeout(url, timeoutMs = REQUEST_TIMEOUT_MS, externalSignal = null) {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), timeoutMs);
+      const onAbort = () => controller.abort();
+      if (externalSignal) {
+        if (externalSignal.aborted) {
+          clearTimeout(timer);
+          throw new DOMException("Aborted", "AbortError");
+        }
+        externalSignal.addEventListener("abort", onAbort, { once: true });
+      }
       try {
         const res = await fetch(url, { signal: controller.signal });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         return await res.json();
       } finally {
         clearTimeout(timer);
+        if (externalSignal) externalSignal.removeEventListener("abort", onAbort);
       }
     }
 
-    async function fetchSingleModel(model, loc) {
+    async function fetchSingleModel(model, loc, signal) {
       const params = new URLSearchParams({
         latitude: loc.lat,
         longitude: loc.lon,
         daily: "precipitation_sum,et0_fao_evapotranspiration,wind_speed_10m_max",
-        past_days: "3",
+        past_days: "14",
         forecast_days: "16",
         timezone: "America/Argentina/Buenos_Aires"
       });
       const url = `${model.endpoint}?${params.toString()}`;
-      const json = await fetchWithTimeout(url);
+      const json = await fetchWithTimeout(url, REQUEST_TIMEOUT_MS, signal);
       if (!json || !json.daily || !Array.isArray(json.daily.time)) {
         throw new Error("Respuesta diaria inválida");
       }
-      return { modelId: model.id, daily: json.daily };
+      return { modelId: model.id, label: model.label, daily: json.daily };
     }
 
     function extractBaseSeries(modelResults) {
       const validSeries = modelResults.filter((r) => r.status === "fulfilled").map((r) => r.value);
       if (validSeries.length === 0) return [];
 
-      const baseDates = validSeries[0].daily.time;
-      return baseDates.map((dateStr, idx) => {
-        const rainVals = [];
+      // Unimos todas las fechas disponibles entre todos los modelos (por si tienen horizontes distintos)
+      const dateSet = new Set();
+      for (const s of validSeries) {
+        for (const t of s.daily.time) {
+          if (typeof t === "string") dateSet.add(t);
+        }
+      }
+      const allDates = Array.from(dateSet).sort();
+
+      return allDates.map((dateStr) => {
+        const rainEntries = [];
         const et0Vals = [];
         const windVals = [];
 
         for (const s of validSeries) {
+          const idx = s.daily.time.indexOf(dateStr);
+          if (idx === -1) continue;
+
           const r = s.daily.precipitation_sum?.[idx];
           const e = s.daily.et0_fao_evapotranspiration?.[idx];
           const w = s.daily.wind_speed_10m_max?.[idx];
-          if (r !== null && r !== undefined && Number.isFinite(Number(r))) rainVals.push(Math.max(0, Number(r)));
-          if (e !== null && e !== undefined && Number.isFinite(Number(e))) et0Vals.push(Math.max(0, Number(e)));
-          if (w !== null && w !== undefined && Number.isFinite(Number(w))) windVals.push(Math.max(0, Number(w)));
+
+          if (r !== null && r !== undefined && Number.isFinite(Number(r))) {
+            rainEntries.push({ label: s.label, val: Math.max(0, Number(r)) });
+          }
+          if (e !== null && e !== undefined && Number.isFinite(Number(e))) {
+            et0Vals.push(Math.max(0, Number(e)));
+          }
+          if (w !== null && w !== undefined && Number.isFinite(Number(w))) {
+            windVals.push(Math.max(0, Number(w)));
+          }
         }
 
-        const avgRain = rainVals.length ? rainVals.reduce((a, b) => a + b, 0) / rainVals.length : 0;
-        const maxRain = rainVals.length ? Math.max(...rainVals) : 0;
-        const minRain = rainVals.length ? Math.min(...rainVals) : 0;
-        const spread = Number((maxRain - minRain).toFixed(1));
-        const avgEt0 = et0Vals.length ? et0Vals.reduce((a, b) => a + b, 0) / et0Vals.length : 3.5;
-        const maxWind = windVals.length ? Math.max(...windVals) : 15;
+        const availableModels = rainEntries.length;
+        const hasData = availableModels > 0;
+
+        let rain = null;
+        let rainMax = null;
+        let rainMaxModel = null;
+        let spread = 0;
+
+        if (hasData) {
+          const sum = rainEntries.reduce((acc, item) => acc + item.val, 0);
+          rain = Number((sum / availableModels).toFixed(1));
+          const sortedDesc = [...rainEntries].sort((a, b) => b.val - a.val);
+          rainMax = Number(sortedDesc[0].val.toFixed(1));
+          rainMaxModel = sortedDesc[0].label;
+          const minVal = sortedDesc[sortedDesc.length - 1].val;
+          spread = Number((rainMax - minVal).toFixed(1));
+        }
+
+        const avgEt0 = et0Vals.length ? Number((et0Vals.reduce((a, b) => a + b, 0) / et0Vals.length).toFixed(1)) : null;
+        const maxWind = windVals.length ? Math.round(Math.max(...windVals)) : null;
 
         const dayOfMonth = Number(dateStr.split("-")[2] || 0);
         const inWindow = dayOfMonth >= 4 && dayOfMonth <= 11;
@@ -670,40 +843,97 @@
           date: dateStr,
           dayOfMonth,
           inWindow,
-          rain: Number(avgRain.toFixed(1)),
+          hasData,
+          availableModels,
+          rain,
+          rainMax,
+          rainMaxModel,
           spread,
-          et0: Number(avgEt0.toFixed(1)),
-          windMax: Math.round(maxWind),
-          modelCount: validSeries.length
+          et0: avgEt0,
+          windMax
         };
       });
     }
 
-    function evaluateForVehicle(rawDays, vehicleKey) {
-      if (!rawDays || rawDays.length === 0) return [];
+    function evaluateForVehicle(rawDays, vehicleKey, loc) {
+      if (!rawDays || rawDays.length === 0) return { visibleDays: [], antecedent14dRain: 0 };
       const prof = VEHICLE_PROFILES[vehicleKey] || VEHICLE_PROFILES.suv4x2;
       const todayIso = getTodayBuenosAiresIso();
+      const overrides = loadFieldOverrides(loc);
+
+      // Primero aplicamos overrides de lluvia real de pluviómetro sobre la serie completa (14d previos + pronóstico)
+      const adjustedSeries = rawDays.map((d) => {
+        const ov = overrides[d.date];
+        const hasRainOverride = ov && ov.rain !== null && ov.rain !== undefined && Number.isFinite(Number(ov.rain));
+        const effectiveDayRain = hasRainOverride ? Math.max(0, Number(ov.rain)) : d.rain;
+        const effectiveHasData = hasRainOverride ? true : d.hasData;
+        return {
+          ...d,
+          override: ov || null,
+          hasRainOverride,
+          effectiveDayRain,
+          effectiveHasData
+        };
+      });
 
       let retainedWater = 0;
-      const enriched = rawDays.map((d, idx) => {
-        const dryingFactor = Math.min(0.45, Math.max(0.14, (d.et0 * 0.055) + (d.windMax > 25 ? 0.06 : 0)));
-        retainedWater = Math.max(0, retainedWater * (1 - dryingFactor) + d.rain * 0.85);
+      const enriched = adjustedSeries.map((d, idx) => {
+        const et0Used = d.et0 !== null ? d.et0 : 3.5;
+        const windUsed = d.windMax !== null ? d.windMax : 15;
+        const dryingFactor = Math.min(0.45, Math.max(0.14, (et0Used * 0.055) + (windUsed > 25 ? 0.06 : 0)));
 
-        const prev3Rain = idx >= 3
-          ? Number((rawDays[idx - 1].rain + rawDays[idx - 2].rain + rawDays[idx - 3].rain).toFixed(1))
-          : Number(rawDays.slice(0, idx).reduce((acc, item) => acc + item.rain, 0).toFixed(1));
+        const dayRainForBalance = d.effectiveHasData && d.effectiveDayRain !== null ? d.effectiveDayRain : 0;
+        retainedWater = Math.max(0, retainedWater * (1 - dryingFactor) + dayRainForBalance * 0.85);
+
+        // Acumulado de los 3 días anteriores sobre toda la serie de 14 días previos
+        let prev3Rain = 0;
+        let prev3KnownDays = 0;
+        for (let k = Math.max(0, idx - 3); k < idx; k++) {
+          if (adjustedSeries[k].effectiveHasData && adjustedSeries[k].effectiveDayRain !== null) {
+            prev3Rain += adjustedSeries[k].effectiveDayRain;
+            prev3KnownDays++;
+          }
+        }
+        prev3Rain = Number(prev3Rain.toFixed(1));
 
         const effectiveWater = Number(retainedWater.toFixed(1));
 
         let status = "TRANSITABLE";
-        let reason = `Piso firme u oreado (${effectiveWater} mm ef.); apto para ${prof.label}.`;
+        let reason = "";
+        let isFieldForcedStatus = Boolean(d.override && d.override.status && d.override.status !== "AUTO");
 
-        if (effectiveWater >= prof.dangerEff || (d.rain >= prof.dangerDayRain && effectiveWater >= prof.dangerEff * 0.72)) {
-          status = "INTRANSITABLE";
-          reason = `Barro profundo probable (${effectiveWater} mm ef. / ${d.rain} mm hoy); supera el límite seguro de ${prof.label}.`;
-        } else if (effectiveWater >= prof.cautionEff || d.rain >= prof.cautionDayRain) {
-          status = "PRECAUCIÓN";
-          reason = `Huella blanda o humedad superficial (${effectiveWater} mm ef. / ${d.rain} mm hoy); circular con precaución en ${prof.label}.`;
+        if (isFieldForcedStatus) {
+          status = d.override.status;
+          const notePart = d.override.note ? ` (${d.override.note})` : "";
+          reason = `Estado fijado por observación real en campo${notePart}.`;
+        } else if (!d.effectiveHasData) {
+          status = "SIN DATOS";
+          reason = "Ningún modelo meteorológico cubre esta fecha todavía; no se asume camino seco.";
+        } else {
+          const dayRain = d.effectiveDayRain;
+          const peakModelRain = !d.hasRainOverride && d.rainMax !== null ? d.rainMax : dayRain;
+          const highModelDivergence = !d.hasRainOverride && peakModelRain >= prof.dangerDayRain && dayRain < prof.dangerDayRain;
+
+          // Regla consistente con el pie de página: umbral efectivo O umbral diario
+          if (effectiveWater >= prof.dangerEff || dayRain >= prof.dangerDayRain) {
+            status = "INTRANSITABLE";
+            reason = d.hasRainOverride
+              ? `Según pluviómetro cargado (${dayRain} mm) y humedad acumulada (${effectiveWater} mm ef.), supera el límite seguro de ${prof.label}.`
+              : `Barro profundo probable (${effectiveWater} mm ef. / ${dayRain} mm en el día); supera el límite seguro de ${prof.label}.`;
+          } else if (effectiveWater >= prof.cautionEff || dayRain >= prof.cautionDayRain) {
+            status = "PRECAUCIÓN";
+            reason = `Huella blanda o humedad superficial (${effectiveWater} mm ef. / ${dayRain} mm en el día); circular con precaución en ${prof.label}.`;
+          } else if (highModelDivergence) {
+            status = "PRECAUCIÓN";
+            reason = `Riesgo aislado: aunque el promedio es ${dayRain} mm, ${d.rainMaxModel} proyecta ${peakModelRain} mm. Monitorear evolución.`;
+          } else {
+            status = "TRANSITABLE";
+            reason = `Piso firme u oreado (${effectiveWater} mm ef.); apto para ${prof.label}.`;
+          }
+
+          if (d.hasRainOverride && d.override?.note) {
+            reason += ` Nota campo: "${d.override.note}".`;
+          }
         }
 
         const isPast = d.date < todayIso;
@@ -712,26 +942,38 @@
         return {
           ...d,
           prev3Rain,
+          prev3KnownDays,
           effectiveWater,
           status,
           reason,
+          isFieldForcedStatus,
           isPast,
           isToday
         };
       });
 
-      const pastItems = enriched.filter((d) => d.date < todayIso);
-      const lastTwoPast = pastItems.slice(-2);
+      // Total acumulado de los últimos 14 días previos a hoy
+      const past14Items = enriched.filter((d) => d.date < todayIso).slice(-14);
+      const antecedent14dRain = Number(
+        past14Items.reduce((acc, item) => acc + (item.effectiveHasData && item.effectiveDayRain !== null ? item.effectiveDayRain : 0), 0).toFixed(1)
+      );
+
+      // Mostramos los 2 días anteriores a hoy + hoy + pronóstico
+      const lastTwoPast = past14Items.slice(-2);
       const todayAndFuture = enriched.filter((d) => d.date >= todayIso);
-      const combined = [...lastTwoPast, ...todayAndFuture];
-      return combined.length ? combined : enriched.slice(-18);
+      const visibleDays = [...lastTwoPast, ...todayAndFuture];
+
+      return {
+        visibleDays: visibleDays.length ? visibleDays : enriched.slice(-18),
+        antecedent14dRain
+      };
     }
 
-    async function fetchFiveYearHistory(loc) {
+    async function fetchFiveYearHistory(loc, signal) {
       const endYear = 2025;
       const startYear = 2021;
       const url = `https://archive-api.open-meteo.com/v1/archive?latitude=${loc.lat}&longitude=${loc.lon}&start_date=${startYear}-01-01&end_date=${endYear}-12-31&daily=precipitation_sum&timezone=America/Argentina/Buenos_Aires`;
-      const json = await fetchWithTimeout(url, 12000);
+      const json = await fetchWithTimeout(url, 12000, signal);
       if (!json?.daily?.time || !json?.daily?.precipitation_sum) {
         throw new Error("Histórico inválido");
       }
@@ -751,7 +993,28 @@
     function statusBadgeStyle(status) {
       if (status === "TRANSITABLE") return "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40";
       if (status === "PRECAUCIÓN") return "bg-amber-400/20 text-amber-300 border border-amber-400/40";
-      return "bg-rose-500/20 text-rose-300 border border-rose-500/40";
+      if (status === "INTRANSITABLE") return "bg-rose-500/20 text-rose-300 border border-rose-500/40";
+      return "bg-slate-700/80 text-slate-300 border border-slate-500/40";
+    }
+
+    function syncOverrideForm(sel) {
+      document.getElementById("overrideDateLabel").textContent = sel.date;
+      const rainInput = document.getElementById("overrideRainInput");
+      const statusSelect = document.getElementById("overrideStatusSelect");
+      const noteInput = document.getElementById("overrideNoteInput");
+      const clearBtn = document.getElementById("btnClearOverride");
+
+      if (sel.override) {
+        rainInput.value = sel.hasRainOverride ? sel.override.rain : "";
+        statusSelect.value = sel.override.status || "AUTO";
+        noteInput.value = sel.override.note || "";
+        clearBtn.classList.remove("hidden");
+      } else {
+        rainInput.value = "";
+        statusSelect.value = "AUTO";
+        noteInput.value = "";
+        clearBtn.classList.add("hidden");
+      }
     }
 
     function renderUI() {
@@ -761,7 +1024,10 @@
       renderModelBadges();
       updateFreshnessLabel();
 
-      state.days = evaluateForVehicle(state.rawDays, state.vehicle);
+      const evalResult = evaluateForVehicle(state.rawDays, state.vehicle, state.location);
+      state.days = evalResult.visibleDays;
+      state.antecedent14dRain = evalResult.antecedent14dRain;
+
       const days = state.days;
       const prof = VEHICLE_PROFILES[state.vehicle];
       const locName = state.location.name;
@@ -772,83 +1038,141 @@
         return;
       }
 
+      // Abre por defecto en HOY (no en el primer día previo)
       if (state.selectedIndex < 0 || state.selectedIndex >= days.length) {
         const todayIdx = days.findIndex((d) => d.isToday);
         state.selectedIndex = todayIdx >= 0 ? todayIdx : 0;
       }
 
-      const windowDays = days.filter((d) => d.inWindow && !d.isPast);
-      const candidatePool = windowDays.length > 0 ? windowDays : days.filter((d) => !d.isPast);
-      const activePool = candidatePool.length > 0 ? candidatePool : days;
+      const futureKnownDays = days.filter((d) => !d.isPast && d.effectiveHasData);
+      const windowKnownDays = futureKnownDays.filter((d) => d.inWindow);
+      const isWindowOutOfRange = windowKnownDays.length === 0;
+
+      const windowNoticeEl = document.getElementById("windowRangeNotice");
+      if (isWindowOutOfRange) {
+        windowNoticeEl.className = "px-3 py-1.5 rounded-xl bg-amber-500/15 text-amber-300 border border-amber-500/30 font-medium shrink-0";
+        windowNoticeEl.textContent = "Ventana 4–11 fuera del pronóstico actual (16d)";
+        document.getElementById("bestDayLabel").textContent = "Mejor día (próx. 16d)";
+        document.getElementById("maxWaterLabel").textContent = "Pico agua ef. (16d)";
+      } else {
+        windowNoticeEl.className = "px-3 py-1.5 rounded-xl bg-sky-500/15 text-sky-300 border border-sky-500/30 font-medium shrink-0";
+        windowNoticeEl.textContent = `Ventana 4–11 cubierta (${windowKnownDays.length} días en rango)`;
+        document.getElementById("bestDayLabel").textContent = "Mejor día ventana (4–11)";
+        document.getElementById("maxWaterLabel").textContent = "Pico agua ef. (ventana)";
+      }
+
+      const activePool = !isWindowOutOfRange ? windowKnownDays : (futureKnownDays.length ? futureKnownDays : days);
 
       const bestDay = [...activePool].sort((a, b) => {
-        const scoreA = a.effectiveWater + a.rain * 1.3;
-        const scoreB = b.effectiveWater + b.rain * 1.3;
+        const scoreA = a.effectiveWater + (a.effectiveDayRain || 0) * 1.3;
+        const scoreB = b.effectiveWater + (b.effectiveDayRain || 0) * 1.3;
         return scoreA - scoreB;
       })[0];
 
       const maxWaterPool = Math.max(...activePool.map((d) => d.effectiveWater));
-      const maxSpreadPool = Math.max(...activePool.map((d) => d.spread));
-      const anyIntransitableWindow = activePool.some((d) => d.status === "INTRANSITABLE");
-      const anyCautionWindow = activePool.some((d) => d.status === "PRECAUCIÓN");
+      const anyIntransitable = activePool.some((d) => d.status === "INTRANSITABLE");
+      const anyCaution = activePool.some((d) => d.status === "PRECAUCIÓN");
 
       const heroBadge = document.getElementById("heroBadge");
       const heroTitle = document.getElementById("heroTitle");
       const heroSummary = document.getElementById("heroSummary");
 
-      if (anyIntransitableWindow) {
+      const scopeText = isWindowOutOfRange
+        ? "la ventana mensual (días 4 al 11) aún está fuera del alcance de 16 días, por lo que el diagnóstico evalúa los próximos días disponibles"
+        : "la ventana mensual (días 4 al 11)";
+
+      if (anyIntransitable) {
         heroBadge.className = `px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wide ${statusBadgeStyle("INTRANSITABLE")}`;
         heroBadge.textContent = `Alerta Barro · ${locName}`;
         heroTitle.textContent = `Riesgo alto de encajadura en ${locName}`;
-        heroSummary.textContent = `Para ${prof.label} en ${locName}, al menos un día alcanza o supera los ${prof.dangerEff} mm efectivos. Mejor opción cercana: ${bestDay.date} (${bestDay.effectiveWater} mm ef.). Contrastá siempre con lluvia real de pluviómetro en el campo.`;
-      } else if (anyCautionWindow) {
+        heroSummary.textContent = `Para ${prof.label} en ${locName} (${scopeText}), se superan los límites seguros (${prof.dangerEff} mm ef. o ${prof.dangerDayRain} mm diarios). Día más favorable cercano: ${bestDay.date} (${bestDay.effectiveWater} mm ef.).`;
+      } else if (anyCaution) {
         heroBadge.className = `px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wide ${statusBadgeStyle("PRECAUCIÓN")}`;
         heroBadge.textContent = `Precaución · ${locName}`;
         heroTitle.textContent = `Transitable con huella blanda en ${locName}`;
-        heroSummary.textContent = `Según los modelos consultados para ${prof.label} en ${locName}, no se proyecta barro profundo generalizado, aunque habrá humedad. Día más favorable: ${bestDay.date} (${bestDay.effectiveWater} mm ef.).`;
+        heroSummary.textContent = `Para ${prof.label} en ${locName} (${scopeText}), hay humedad acumulada o divergencia entre modelos. Día más favorable: ${bestDay.date} (${bestDay.effectiveWater} mm ef.).`;
       } else {
         heroBadge.className = `px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wide ${statusBadgeStyle("TRANSITABLE")}`;
         heroBadge.textContent = `Favorable · ${locName}`;
-        heroTitle.textContent = `Camino firme según modelo en ${locName}`;
-        heroSummary.textContent = `El agua retenida estimada para ${locName} se mantiene por debajo de ${prof.cautionEff} mm efectivos. Si en el campo reportan lluvia intensa local o barro real, priorizá siempre el dato de terreno.`;
+        heroTitle.textContent = `Camino firme en ${locName}`;
+        heroSummary.textContent = `Para ${prof.label} en ${locName} (${scopeText}), el agua retenida se mantiene por debajo de ${prof.cautionEff} mm efectivos.`;
       }
 
       document.getElementById("bestWindowDay").textContent = `${bestDay.date} (${bestDay.effectiveWater} mm)`;
       document.getElementById("maxWindowWater").textContent = `${maxWaterPool.toFixed(1)} mm ef.`;
-      document.getElementById("modelConsensus").textContent = `${days[0].modelCount}/${MODELS.length} mod. · ±${maxSpreadPool} mm`;
+      document.getElementById("antecedent14dLabel").textContent = `${state.antecedent14dRain.toFixed(1)} mm`;
 
+      // Inspector
       const sel = days[state.selectedIndex];
       const dayTag = sel.isPast ? " · Día previo" : sel.isToday ? " · Hoy" : sel.inWindow ? " · Ventana 4–11" : "";
       document.getElementById("inspectedDateTitle").textContent = `${sel.date}${dayTag} (${locName})`;
+
       const inspBadge = document.getElementById("inspectedStatus");
       inspBadge.className = `px-2.5 py-0.5 rounded-full text-xs font-semibold ${statusBadgeStyle(sel.status)}`;
-      inspBadge.textContent = sel.status;
+      inspBadge.textContent = sel.override ? `${sel.status} · CAMPO` : sel.status;
+
       document.getElementById("inspectedReason").textContent = sel.reason;
       document.getElementById("inspectedEffectiveMm").textContent = `${sel.effectiveWater.toFixed(1)} mm`;
-      document.getElementById("inspectedDayRain").textContent = `${sel.rain.toFixed(1)} mm (±${sel.spread})`;
-      document.getElementById("inspectedPrev3Rain").textContent = `${sel.prev3Rain.toFixed(1)} mm`;
-      document.getElementById("inspectedEt0").textContent = `${sel.et0.toFixed(1)} mm · ${sel.windMax} km/h`;
 
+      if (!sel.effectiveHasData) {
+        document.getElementById("inspectedDayRain").textContent = "Sin datos";
+      } else if (sel.hasRainOverride) {
+        document.getElementById("inspectedDayRain").textContent = `${sel.effectiveDayRain.toFixed(1)} mm (Campo)`;
+      } else {
+        const peakTxt = sel.rainMax !== null && sel.rainMax > sel.effectiveDayRain + 1
+          ? ` (máx ${sel.rainMax} ${sel.rainMaxModel})`
+          : "";
+        document.getElementById("inspectedDayRain").textContent = `${sel.effectiveDayRain.toFixed(1)} mm${peakTxt}`;
+      }
+
+      document.getElementById("inspectedPrev3Rain").textContent = `${sel.prev3Rain.toFixed(1)} mm`;
+      const et0Txt = sel.et0 !== null ? `${sel.et0.toFixed(1)} mm` : "—";
+      document.getElementById("inspectedModelsEt0").textContent = `${sel.availableModels}/${MODELS.length} mod. · ${et0Txt}`;
+
+      syncOverrideForm(sel);
+
+      // Tabla
       const tbody = document.getElementById("forecastTableBody");
       tbody.innerHTML = "";
       days.forEach((d, idx) => {
-        let tramoBadge = '<span class="muted-text">Pronóstico</span>';
-        if (d.isPast) tramoBadge = '<span class="px-2 py-0.5 rounded bg-slate-700/80 text-slate-200 font-medium">Previo</span>';
-        else if (d.isToday) tramoBadge = '<span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 font-semibold">Hoy</span>';
-        else if (d.inWindow) tramoBadge = '<span class="px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 font-medium">Ventana 4–11</span>';
+        const badges = [];
+        if (d.isPast) badges.push('<span class="px-2 py-0.5 rounded bg-slate-700/80 text-slate-200 font-medium">Previo</span>');
+        else if (d.isToday) badges.push('<span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 font-semibold">Hoy</span>');
+        else if (d.inWindow) badges.push('<span class="px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 font-medium">Ventana 4–11</span>');
+        else badges.push('<span class="muted-text">Pronóstico</span>');
+
+        if (d.override) {
+          badges.push('<span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-semibold">Campo</span>');
+        }
+
+        let rainCell = '<span class="muted-text">Sin datos</span>';
+        if (d.effectiveHasData && d.effectiveDayRain !== null) {
+          if (d.hasRainOverride) {
+            rainCell = `<span class="font-bold text-emerald-400">${d.effectiveDayRain.toFixed(1)} mm</span> <span class="text-xs muted-text">(real)</span>`;
+          } else {
+            const maxNote = d.rainMax !== null && d.rainMax > d.effectiveDayRain + 1
+              ? ` <span class="text-xs text-amber-400">(pico ${d.rainMax} ${d.rainMaxModel})</span>`
+              : "";
+            rainCell = `${d.effectiveDayRain.toFixed(1)} mm${maxNote}`;
+          }
+        }
+
+        const modCell = d.availableModels > 0
+          ? `<span class="font-mono text-xs">${d.availableModels}/${MODELS.length}</span>`
+          : '<span class="font-mono text-xs text-rose-400">0/4</span>';
 
         const tr = document.createElement("tr");
         tr.className = `cursor-pointer transition ${idx === state.selectedIndex ? "bg-sky-500/15" : "hover:bg-slate-800/30"}`;
         tr.innerHTML = `
           <td class="py-2.5 px-3 font-mono text-xs font-semibold">${d.date}</td>
-          <td class="py-2.5 px-3 text-xs">${tramoBadge}</td>
+          <td class="py-2.5 px-3 text-xs space-x-1">${badges.join(" ")}</td>
           <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded-full text-xs font-semibold ${statusBadgeStyle(d.status)}">${d.status}</span></td>
           <td class="py-2.5 px-3 font-semibold">${d.effectiveWater.toFixed(1)} mm</td>
-          <td class="py-2.5 px-3">${d.rain.toFixed(1)} mm</td>
-          <td class="py-2.5 px-3 text-xs muted-text">±${d.spread.toFixed(1)} mm</td>
+          <td class="py-2.5 px-3">${rainCell}</td>
+          <td class="py-2.5 px-3">${modCell}</td>
           <td class="py-2.5 px-3">${d.prev3Rain.toFixed(1)} mm</td>
-          <td class="py-2.5 px-3">${d.et0.toFixed(1)} mm</td>
-          <td class="py-2.5 px-3">${d.windMax} km/h</td>
+          <td class="py-2.5 px-3">${d.et0 !== null ? d.et0.toFixed(1) + " mm" : "—"}</td>
+          <td class="py-2.5 px-3">${d.windMax !== null ? d.windMax + " km/h" : "—"}</td>
         `;
         tr.addEventListener("click", () => {
           state.selectedIndex = idx;
@@ -864,6 +1188,15 @@
     }
 
     function renderForecastChart(days) {
+      const wrapper = document.getElementById("forecastChartWrapper");
+      if (typeof Chart === "undefined") {
+        wrapper.innerHTML = '<div class="h-full flex items-center justify-center text-xs muted-text surface-alt rounded-xl p-4">Gráfico no disponible sin conexión (librería Chart.js no cargada). Consultá la tabla detallada debajo.</div>';
+        return;
+      }
+      if (!document.getElementById("forecastChart")) {
+        wrapper.innerHTML = '<canvas id="forecastChart"></canvas>';
+      }
+
       const ctx = document.getElementById("forecastChart").getContext("2d");
       const isSolar = document.body.classList.contains("solar-mode");
       const textColor = isSolar ? "#0f172a" : "#cbd5e1";
@@ -871,14 +1204,18 @@
 
       const labels = days.map((d) => {
         const base = d.date.slice(5);
-        if (d.isPast) return `${base} [Prev]`;
-        if (d.isToday) return `${base} [Hoy]`;
-        if (d.inWindow) return `${base} [V]`;
-        return base;
+        const tags = [];
+        if (d.isPast) tags.push("Prev");
+        if (d.isToday) tags.push("Hoy");
+        if (d.inWindow) tags.push("V");
+        if (d.override) tags.push("Campo");
+        return tags.length ? `${base} [${tags.join("/")}]` : base;
       });
+
       const effData = days.map((d) => d.effectiveWater);
-      const rainData = days.map((d) => d.rain);
+      const rainData = days.map((d) => (d.effectiveHasData ? d.effectiveDayRain : null));
       const barColors = days.map((d) => {
+        if (d.status === "SIN DATOS") return "rgba(100, 116, 139, 0.55)";
         if (d.status === "INTRANSITABLE") return "rgba(244, 63, 94, 0.85)";
         if (d.status === "PRECAUCIÓN") return "rgba(251, 191, 36, 0.85)";
         return "rgba(16, 185, 129, 0.85)";
@@ -899,13 +1236,14 @@
             },
             {
               type: "line",
-              label: "Lluvia del día (mm)",
+              label: "Lluvia del día (mm · promedio o campo)",
               data: rainData,
-              borderColor: "#38bdf8",
-              backgroundColor: "#38bdf8",
+              borderColor: isSolar ? "#0369a1" : "#38bdf8",
+              backgroundColor: isSolar ? "#0369a1" : "#38bdf8",
               borderWidth: 2,
               tension: 0.3,
-              pointRadius: 3
+              pointRadius: 3,
+              spanGaps: false
             }
           ]
         },
@@ -935,6 +1273,15 @@
     }
 
     function renderHistoryChart(monthlyAvg) {
+      const wrapper = document.getElementById("historyChartWrapper");
+      if (typeof Chart === "undefined") {
+        wrapper.innerHTML = '<div class="h-full flex items-center justify-center text-xs muted-text surface-alt rounded-xl p-4">Gráfico histórico no disponible sin conexión.</div>';
+        return;
+      }
+      if (!document.getElementById("historyChart")) {
+        wrapper.innerHTML = '<canvas id="historyChart"></canvas>';
+      }
+
       const ctx = document.getElementById("historyChart").getContext("2d");
       const isSolar = document.body.classList.contains("solar-mode");
       const textColor = isSolar ? "#0f172a" : "#cbd5e1";
@@ -951,7 +1298,7 @@
             {
               label: `Precipitación media mensual (${state.location.name} · 2021–2025)`,
               data: monthlyAvg,
-              backgroundColor: "rgba(56, 189, 248, 0.65)",
+              backgroundColor: isSolar ? "rgba(3, 105, 161, 0.75)" : "rgba(56, 189, 248, 0.65)",
               borderRadius: 6
             }
           ]
@@ -971,13 +1318,22 @@
     }
 
     async function loadAllData() {
+      // Cancelamos cualquier carga previa en vuelo para evitar datos cruzados entre localidades
+      if (currentLoadController) {
+        currentLoadController.abort();
+      }
+      currentLoadController = new AbortController();
+      const signal = currentLoadController.signal;
+      const requestId = ++activeRequestId;
+
       updateConnectionBadge();
-      const loc = state.location;
+      const loc = { ...state.location };
       const cacheKey = getLocationCacheKey(loc);
 
       state.rawDays = [];
       state.historyMonthly = null;
       state.fetchedAt = null;
+      state.selectedIndex = -1;
 
       try {
         const cached = JSON.parse(localStorage.getItem(cacheKey) || "null");
@@ -992,7 +1348,11 @@
       for (const m of MODELS) state.modelStatuses[m.id] = "cargando";
       renderModelBadges();
 
-      const results = await Promise.allSettled(MODELS.map((m) => fetchSingleModel(m, loc)));
+      const results = await Promise.allSettled(MODELS.map((m) => fetchSingleModel(m, loc, signal)));
+
+      // Si el usuario cambió de localidad mientras cargaba, descartamos esta respuesta vieja
+      if (requestId !== activeRequestId) return;
+
       results.forEach((res, idx) => {
         const mId = MODELS[idx].id;
         state.modelStatuses[mId] = res.status === "fulfilled" ? "ok" : "error";
@@ -1006,10 +1366,15 @@
 
       if (navigator.onLine) {
         try {
-          const hist = await fetchFiveYearHistory(loc);
+          const hist = await fetchFiveYearHistory(loc, signal);
+          if (requestId !== activeRequestId) return;
           state.historyMonthly = hist;
-        } catch (_e) {}
+        } catch (_e) {
+          if (requestId !== activeRequestId) return;
+        }
       }
+
+      if (requestId !== activeRequestId) return;
 
       if (state.rawDays.length > 0) {
         try {
@@ -1023,6 +1388,38 @@
 
       renderUI();
     }
+
+    document.getElementById("fieldOverrideForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const sel = state.days[state.selectedIndex];
+      if (!sel) return;
+
+      const rainRaw = document.getElementById("overrideRainInput").value.trim();
+      const statusVal = document.getElementById("overrideStatusSelect").value;
+      const noteVal = document.getElementById("overrideNoteInput").value.trim();
+
+      const hasRain = rainRaw !== "" && Number.isFinite(Number(rainRaw)) && Number(rainRaw) >= 0;
+      const hasStatus = statusVal !== "AUTO";
+      const hasNote = noteVal.length > 0;
+
+      if (!hasRain && !hasStatus && !hasNote) {
+        saveFieldOverride(state.location, sel.date, null);
+      } else {
+        saveFieldOverride(state.location, sel.date, {
+          rain: hasRain ? Number(rainRaw) : null,
+          status: statusVal,
+          note: noteVal
+        });
+      }
+      renderUI();
+    });
+
+    document.getElementById("btnClearOverride").addEventListener("click", () => {
+      const sel = state.days[state.selectedIndex];
+      if (!sel) return;
+      saveFieldOverride(state.location, sel.date, null);
+      renderUI();
+    });
 
     document.getElementById("locationSearchForm").addEventListener("submit", (e) => {
       e.preventDefault();
@@ -1053,7 +1450,9 @@
       const d = state.days[state.selectedIndex];
       const prof = VEHICLE_PROFILES[state.vehicle];
       if (!d) return;
-      const text = `Monitor Rural · ${state.location.name} (10 km · ${prof.label}) - ${d.date}: ${d.status} | Agua ef.: ${d.effectiveWater} mm | Lluvia día: ${d.rain} mm | ET0: ${d.et0} mm. ${d.reason}`;
+      const sourceTag = d.override ? " [DATO REAL CAMPO]" : "";
+      const rainTxt = d.effectiveHasData && d.effectiveDayRain !== null ? `${d.effectiveDayRain} mm` : "Sin datos";
+      const text = `Monitor Rural · ${state.location.name} (10 km · ${prof.label}) - ${d.date}${sourceTag}: ${d.status} | Agua ef.: ${d.effectiveWater} mm | Lluvia día: ${rainTxt} | Prev 14d: ${state.antecedent14dRain} mm. ${d.reason}`;
       try {
         await navigator.clipboard.writeText(text);
         const btn = document.getElementById("btnShare");
@@ -1072,6 +1471,7 @@
     window.addEventListener("offline", updateConnectionBadge);
     setInterval(updateFreshnessLabel, 60000);
 
+    renderFooterThresholds();
     renderLocationButtons();
     updateLocationHeaderLabels();
     loadAllData();
