@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Monitor Rural Cafferata · Acceso 10 km (v5)</title>
+  <title>Monitor Rural · Multi-Localidad (v6)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
   <style>
@@ -40,13 +40,13 @@
     .muted-text {
       color: var(--text-muted);
     }
-    .veh-btn-active {
+    .loc-btn-active, .veh-btn-active {
       background-color: #0ea5e9;
       color: #082f49;
       font-weight: 700;
       border-color: #38bdf8;
     }
-    body.solar-mode .veh-btn-active {
+    body.solar-mode .loc-btn-active, body.solar-mode .veh-btn-active {
       background-color: #0284c7;
       color: #ffffff;
       border-color: #0369a1;
@@ -56,37 +56,25 @@
 <body class="min-h-screen antialiased">
   <div id="app" class="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
     <!-- Encabezado y controles -->
-    <header class="surface-card rounded-2xl p-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-      <div>
-        <div class="flex flex-wrap items-center gap-2 text-xs font-medium uppercase tracking-wider muted-text">
-          <span>Cafferata, Santa Fe · -33.4333°, -62.0833°</span>
-          <span>•</span>
-          <span>Tramo Tierra 10 km</span>
-          <span>•</span>
-          <span id="connStatus" class="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">Online</span>
-        </div>
-        <h1 class="text-2xl sm:text-3xl font-bold tracking-tight mt-1">
-          Monitor Rural Cafferata <span class="text-sky-400 font-semibold">v5</span>
-        </h1>
-        <p class="text-sm muted-text mt-1">
-          Incluye <span class="font-medium">2 días previos de referencia</span>, pronóstico multi-modelo, secado por <span class="font-medium">ET₀</span> y calibración por vehículo para tu ventana mensual (días 4 al 11).
-        </p>
-      </div>
-
-      <div class="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2.5">
-        <div role="group" aria-label="Tipo de vehículo" class="surface-alt p-1 rounded-xl flex items-center gap-1">
-          <button type="button" data-vehicle="auto4x2" class="veh-btn px-3 py-1.5 rounded-lg text-xs border border-transparent transition cursor-pointer">
-            Auto / Sedán (4x2)
-          </button>
-          <button type="button" data-vehicle="suv4x2" class="veh-btn px-3 py-1.5 rounded-lg text-xs border border-transparent transition cursor-pointer">
-            SUV / Pick-up 4x2
-          </button>
-          <button type="button" data-vehicle="4x4" class="veh-btn px-3 py-1.5 rounded-lg text-xs border border-transparent transition cursor-pointer">
-            4x4 / Alta
-          </button>
+    <header class="surface-card rounded-2xl p-5 flex flex-col gap-4">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div>
+          <div class="flex flex-wrap items-center gap-2 text-xs font-medium uppercase tracking-wider muted-text">
+            <span id="locationCoordsLabel">Cafferata, Santa Fe · -33.4333°, -62.0833°</span>
+            <span>•</span>
+            <span>Tramo Tierra 10 km</span>
+            <span>•</span>
+            <span id="connStatus" class="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">Online</span>
+          </div>
+          <h1 class="text-2xl sm:text-3xl font-bold tracking-tight mt-1">
+            Monitor Rural <span id="headerLocationTitle" class="text-sky-400">Cafferata</span> <span class="text-xs font-semibold px-2 py-0.5 rounded-md surface-alt align-middle">v6</span>
+          </h1>
+          <p class="text-sm muted-text mt-1">
+            Incluye <span class="font-medium">2 días previos de referencia</span>, pronóstico multi-modelo, secado por <span class="font-medium">ET₀</span>, calibración por vehículo y cambio dinámico de localidad.
+          </p>
         </div>
 
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
           <button id="btnRefresh" type="button" class="px-3.5 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-sm transition cursor-pointer">
             Actualizar
           </button>
@@ -98,12 +86,57 @@
           </button>
         </div>
       </div>
+
+      <!-- Barra de Localidades y Vehículo -->
+      <div class="pt-3 border-t border-slate-700/40 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3">
+        <div class="flex flex-col sm:flex-row sm:items-center gap-2 flex-wrap">
+          <span class="text-xs font-semibold uppercase tracking-wider muted-text mr-1">Localidad:</span>
+          <div id="presetLocationsBar" class="flex flex-wrap items-center gap-1.5"></div>
+
+          <form id="locationSearchForm" class="flex items-center gap-1.5 mt-1 sm:mt-0 sm:ml-2">
+            <input
+              id="locationSearchInput"
+              type="text"
+              placeholder="Buscar ciudad (ej. Bolívar, Buenos Aires)..."
+              class="px-3 py-1.5 rounded-xl surface-alt text-xs w-56 sm:w-64 focus:outline-none focus:ring-2 focus:ring-sky-500"
+            />
+            <button
+              id="btnSearchLocation"
+              type="submit"
+              class="px-3 py-1.5 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 border border-sky-500/40 font-semibold text-xs transition cursor-pointer"
+            >
+              Buscar
+            </button>
+          </form>
+        </div>
+
+        <div role="group" aria-label="Tipo de vehículo" class="surface-alt p-1 rounded-xl flex items-center gap-1 self-start xl:self-auto">
+          <button type="button" data-vehicle="auto4x2" class="veh-btn px-3 py-1.5 rounded-lg text-xs border border-transparent transition cursor-pointer">
+            Auto / Sedán (4x2)
+          </button>
+          <button type="button" data-vehicle="suv4x2" class="veh-btn px-3 py-1.5 rounded-lg text-xs border border-transparent transition cursor-pointer">
+            SUV / Pick-up 4x2
+          </button>
+          <button type="button" data-vehicle="4x4" class="veh-btn px-3 py-1.5 rounded-lg text-xs border border-transparent transition cursor-pointer">
+            4x4 / Alta
+          </button>
+        </div>
+      </div>
+
+      <!-- Resultados de búsqueda de localidad (si hay coincidencias) -->
+      <div id="searchResultsBox" class="hidden surface-alt rounded-xl p-3 text-xs space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="font-semibold text-sky-400">Resultados encontrados en Argentina:</span>
+          <button id="btnCloseSearch" type="button" class="muted-text hover:underline cursor-pointer">Cerrar</button>
+        </div>
+        <div id="searchResultsList" class="flex flex-wrap gap-2"></div>
+      </div>
     </header>
 
     <!-- Aviso de criterio de validez vs observación en campo -->
     <section class="surface-alt rounded-2xl p-4 text-xs leading-relaxed">
       <strong class="text-sky-400">Nota de validez operativa:</strong>
-      Los datos provienen de modelos numéricos de grilla (ECMWF, GFS, ICON, GEM) y reanálisis vía Open-Meteo. Son válidos como estimación regional de modelo, <strong>no</strong> como medición de pluviómetro en el campo: ante un reporte directo en el establecimiento (por ej., 45 mm y barro), prevalece siempre la observación en terreno.
+      Los datos provienen de modelos numéricos de grilla (ECMWF, GFS, ICON, GEM) y reanálisis vía Open-Meteo para las coordenadas de la localidad activa. Son válidos como estimación regional de modelo, <strong>no</strong> como medición de pluviómetro en el campo: ante un reporte directo en el establecimiento (por ej., 45 mm y barro), prevalece siempre la observación en terreno.
     </section>
 
     <!-- Barra de estado de modelos, frescura y umbrales activos -->
@@ -122,7 +155,7 @@
       <div id="heroVerdictCard" class="lg:col-span-7 surface-card rounded-2xl p-6 flex flex-col justify-between">
         <div>
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <span class="text-xs uppercase tracking-wider font-semibold muted-text">Diagnóstico Operativo · Acceso 10 km</span>
+            <span id="heroLocationCaption" class="text-xs uppercase tracking-wider font-semibold muted-text">Diagnóstico Operativo · Cafferata (10 km)</span>
             <span id="heroBadge" class="px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wide bg-slate-700 text-slate-200">Evaluando...</span>
           </div>
           <h2 id="heroTitle" class="text-2xl sm:text-3xl font-bold mt-3">Cargando serie previa y pronóstico...</h2>
@@ -185,7 +218,7 @@
     <section class="surface-card rounded-2xl p-5">
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
         <div>
-          <h2 class="text-lg font-bold">Serie Continua: 2 Días Previos, Hoy y Pronóstico</h2>
+          <h2 id="forecastChartTitle" class="text-lg font-bold">Serie Continua: 2 Días Previos, Hoy y Pronóstico</h2>
           <p class="text-xs muted-text">
             <span class="font-semibold">[Prev]</span> = 2 días anteriores a hoy · <span class="text-amber-300 font-semibold">[Hoy]</span> = día actual · <span class="text-sky-400 font-semibold">[V]</span> = ventana mensual (días 4 al 11).
           </p>
@@ -227,9 +260,9 @@
     <section class="surface-card rounded-2xl p-5">
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
         <div>
-          <h2 class="text-lg font-bold">Climatología Histórica (2021–2025 · Copernicus ERA5)</h2>
+          <h2 id="historyChartTitle" class="text-lg font-bold">Climatología Histórica (2021–2025 · Copernicus ERA5)</h2>
           <p class="text-xs muted-text">
-            Precipitación media mensual histórica en Cafferata para contexto estacional.
+            Precipitación media mensual histórica para la localidad seleccionada.
           </p>
         </div>
       </div>
@@ -243,29 +276,29 @@
       <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-2 border-b border-slate-700/40 pb-3">
         <div>
           <h2 class="text-sm font-bold uppercase tracking-wider">Fuentes de Datos Verificables y Metodología</h2>
-          <p class="muted-text mt-0.5">
-            Coordenadas exactas: <span class="font-mono">lat -33.4333, lon -62.0833</span> (Cafferata, Dpto. General López, Provincia de Santa Fe, Argentina).
+          <p id="footerCoordsLabel" class="muted-text mt-0.5">
+            Coordenadas activas: <span class="font-mono">lat -33.4333, lon -62.0833</span> (Cafferata, Santa Fe, Argentina).
           </p>
         </div>
-        <span class="muted-text">SPA 100% Client-Side · Incluye 2 días previos</span>
+        <span class="muted-text">SPA 100% Client-Side · Multi-Localidad + Geocoding</span>
       </div>
 
       <div class="grid grid-cols-1 md:grid-cols-2 gap-4 muted-text">
         <div>
-          <h3 class="font-semibold text-slate-200 mb-1.5" id="sourcesHeading">Modelos Numéricos y Reanálisis Oficiales</h3>
+          <h3 class="font-semibold text-slate-200 mb-1.5" id="sourcesHeading">Modelos Numéricos, Geocoding y Reanálisis</h3>
           <ul class="space-y-1 list-disc list-inside">
             <li><strong>ECMWF (IFS):</strong> <a href="https://www.ecmwf.int/" target="_blank" rel="noopener noreferrer" class="text-sky-400 underline">ecmwf.int</a> — Centro Europeo de Previsiones Meteorológicas a Plazo Medio.</li>
             <li><strong>NOAA / NCEP (GFS):</strong> <a href="https://www.ncei.noaa.gov/products/weather-climate-models/global-forecast" target="_blank" rel="noopener noreferrer" class="text-sky-400 underline">ncei.noaa.gov</a> — Global Forecast System (EE.UU.).</li>
             <li><strong>DWD (ICON Global):</strong> <a href="https://www.dwd.de/EN/ourservices/nwp_forecast_data/nwp_forecast_data.html" target="_blank" rel="noopener noreferrer" class="text-sky-400 underline">dwd.de</a> — Servicio Meteorológico Alemán.</li>
             <li><strong>ECCC / MSC (GEM Global):</strong> <a href="https://weather.gc.ca/" target="_blank" rel="noopener noreferrer" class="text-sky-400 underline">weather.gc.ca</a> — Global Environmental Multiscale Model (Canadá).</li>
             <li><strong>Copernicus ERA5-Land:</strong> <a href="https://cds.climate.copernicus.eu/" target="_blank" rel="noopener noreferrer" class="text-sky-400 underline">cds.climate.copernicus.eu</a> — Reanálisis climático histórico.</li>
-            <li><strong>API Pública de Agregación:</strong> <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer" class="text-sky-400 underline">open-meteo.com</a> — Acceso abierto sin clave API.</li>
+            <li><strong>Open-Meteo (Pronóstico, Histórico y Geocoding):</strong> <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer" class="text-sky-400 underline">open-meteo.com</a> — Búsqueda de localidades y series abiertas sin clave API.</li>
           </ul>
         </div>
         <div>
-          <h3 class="font-semibold text-slate-200 mb-1.5" id="methodHeading">Criterio de Calibración v5 por Vehículo (Camino Rural Pampeano)</h3>
+          <h3 class="font-semibold text-slate-200 mb-1.5" id="methodHeading">Criterio de Calibración v6 por Vehículo y Localidad</h3>
           <p>
-            Calcula el <strong>agua efectiva retenida</strong> en la capa superficial (0–10 cm) combinando lluvias previas con decaimiento exponencial por drenaje y evaporación (<span class="font-mono">ET₀</span> FAO + viento). Los valores de días anteriores se obtienen de las series retrospectivas disponibles en los modelos/reanálisis consultados, y los umbrales se ajustan según vehículo:
+            Al seleccionar una localidad predefinida (<strong>Cafferata</strong> o <strong>Pergamino</strong>) o buscar otra ciudad (como <strong>Bolívar, Buenos Aires</strong>), la aplicación toma las coordenadas correspondientes y recalcula toda la serie de 2 días previos, pronóstico y climatología histórica de 5 años.
           </p>
           <ul class="mt-1.5 space-y-0.5 list-disc list-inside">
             <li><strong>Auto / Sedán (4x2):</strong> Precaución desde 6 mm ef. · Intransitable desde 20 mm ef. (o ≥ 12 mm diarios).</li>
@@ -278,11 +311,27 @@
   </div>
 
   <script>
-    const LAT = -33.4333;
-    const LON = -62.0833;
-    const CACHE_KEY_FORECAST = "cafferata_rural_v5_forecast_cache";
-    const CACHE_KEY_HISTORY = "cafferata_rural_v5_history_cache";
-    const PREF_VEHICLE_KEY = "cafferata_rural_v5_vehicle";
+    const DEFAULT_LOCATIONS = [
+      {
+        id: "cafferata_sf",
+        name: "Cafferata",
+        region: "Santa Fe, Argentina",
+        lat: -33.4333,
+        lon: -62.0833
+      },
+      {
+        id: "pergamino_ba",
+        name: "Pergamino",
+        region: "Buenos Aires, Argentina",
+        lat: -33.8833,
+        lon: -60.5667
+      }
+    ];
+
+    const CACHE_KEY_PREFIX = "cafferata_rural_v6_cache_";
+    const PREF_VEHICLE_KEY = "cafferata_rural_v6_vehicle";
+    const PREF_LOCATION_KEY = "cafferata_rural_v6_location";
+    const CUSTOM_LOCATIONS_KEY = "cafferata_rural_v6_custom_locations";
     const REQUEST_TIMEOUT_MS = 9000;
 
     const VEHICLE_PROFILES = {
@@ -316,7 +365,36 @@
       { id: "gem_global", label: "GEM", endpoint: "https://api.open-meteo.com/v1/gem" }
     ];
 
+    function loadCustomLocations() {
+      try {
+        const parsed = JSON.parse(localStorage.getItem(CUSTOM_LOCATIONS_KEY) || "[]");
+        return Array.isArray(parsed) ? parsed : [];
+      } catch (_e) {
+        return [];
+      }
+    }
+
+    function getAllLocations() {
+      const custom = loadCustomLocations();
+      const map = new Map();
+      for (const loc of [...DEFAULT_LOCATIONS, ...custom]) {
+        map.set(loc.id, loc);
+      }
+      return Array.from(map.values());
+    }
+
+    function loadInitialLocation() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(PREF_LOCATION_KEY) || "null");
+        if (saved && typeof saved.lat === "number" && typeof saved.lon === "number" && saved.name) {
+          return saved;
+        }
+      } catch (_e) {}
+      return DEFAULT_LOCATIONS[0];
+    }
+
     let state = {
+      location: loadInitialLocation(),
       rawDays: [],
       days: [],
       selectedIndex: 0,
@@ -333,6 +411,10 @@
     let forecastChartInstance = null;
     let historyChartInstance = null;
 
+    function getLocationCacheKey(loc) {
+      return `${CACHE_KEY_PREFIX}${loc.lat.toFixed(4)}_${loc.lon.toFixed(4)}`;
+    }
+
     function getTodayBuenosAiresIso() {
       return new Date().toLocaleDateString("en-CA", { timeZone: "America/Argentina/Buenos_Aires" });
     }
@@ -340,6 +422,123 @@
     function safeNum(val, fallback = 0) {
       const n = Number(val);
       return Number.isFinite(n) ? n : fallback;
+    }
+
+    function renderLocationButtons() {
+      const bar = document.getElementById("presetLocationsBar");
+      bar.innerHTML = "";
+      const locations = getAllLocations();
+
+      locations.forEach((loc) => {
+        const isActive =
+          loc.id === state.location.id ||
+          (Math.abs(loc.lat - state.location.lat) < 0.01 && Math.abs(loc.lon - state.location.lon) < 0.01);
+
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = `px-3 py-1.5 rounded-xl text-xs border transition cursor-pointer ${
+          isActive ? "loc-btn-active" : "surface-alt hover:opacity-90"
+        }`;
+        btn.textContent = loc.name;
+        btn.title = `${loc.name} (${loc.region}) · ${loc.lat.toFixed(3)}°, ${loc.lon.toFixed(3)}°`;
+        btn.addEventListener("click", () => {
+          selectLocation(loc);
+        });
+        bar.appendChild(btn);
+      });
+    }
+
+    function updateLocationHeaderLabels() {
+      const loc = state.location;
+      document.getElementById("headerLocationTitle").textContent = loc.name;
+      document.getElementById("locationCoordsLabel").textContent =
+        `${loc.name}, ${loc.region} · ${loc.lat.toFixed(4)}°, ${loc.lon.toFixed(4)}°`;
+      document.getElementById("heroLocationCaption").textContent =
+        `Diagnóstico Operativo · ${loc.name} (10 km)`;
+      document.getElementById("forecastChartTitle").textContent =
+        `Serie Continua (${loc.name}): 2 Días Previos, Hoy y Pronóstico`;
+      document.getElementById("historyChartTitle").textContent =
+        `Climatología Histórica · ${loc.name} (2021–2025 · ERA5)`;
+      document.getElementById("footerCoordsLabel").innerHTML =
+        `Coordenadas activas: <span class="font-mono">lat ${loc.lat.toFixed(4)}, lon ${loc.lon.toFixed(4)}</span> (${loc.name}, ${loc.region}).`;
+    }
+
+    function selectLocation(loc) {
+      state.location = {
+        id: loc.id || `${loc.name.toLowerCase().replace(/\s+/g, "_")}_${loc.lat.toFixed(2)}`,
+        name: loc.name,
+        region: loc.region || "Argentina",
+        lat: Number(loc.lat),
+        lon: Number(loc.lon)
+      };
+      state.selectedIndex = 0;
+
+      try {
+        localStorage.setItem(PREF_LOCATION_KEY, JSON.stringify(state.location));
+        const custom = loadCustomLocations();
+        const isDefault = DEFAULT_LOCATIONS.some((d) => d.id === state.location.id);
+        if (!isDefault && !custom.some((c) => c.id === state.location.id)) {
+          custom.push(state.location);
+          localStorage.setItem(CUSTOM_LOCATIONS_KEY, JSON.stringify(custom.slice(-6)));
+        }
+      } catch (_e) {}
+
+      renderLocationButtons();
+      updateLocationHeaderLabels();
+      loadAllData();
+    }
+
+    async function searchArgentineLocation(queryText) {
+      const clean = queryText.trim();
+      if (!clean) return;
+
+      const resultsBox = document.getElementById("searchResultsBox");
+      const resultsList = document.getElementById("searchResultsList");
+      resultsBox.classList.remove("hidden");
+      resultsList.innerHTML = '<span class="muted-text">Buscando localidad...</span>';
+
+      try {
+        const params = new URLSearchParams({
+          name: clean,
+          count: "6",
+          language: "es",
+          countryCode: "AR",
+          format: "json"
+        });
+        const data = await fetchWithTimeout(`https://geocoding-api.open-meteo.com/v1/search?${params.toString()}`, 8000);
+        const items = Array.isArray(data?.results) ? data.results : [];
+
+        if (items.length === 0) {
+          resultsList.innerHTML = '<span class="text-amber-300">No se encontraron coincidencias en Argentina. Probá con otro nombre (ej. "Bolívar" o "Bolívar, Buenos Aires").</span>';
+          return;
+        }
+
+        resultsList.innerHTML = "";
+        items.forEach((item) => {
+          const regionParts = [item.admin1, item.admin2, "Argentina"].filter(Boolean);
+          const regionLabel = regionParts.join(", ");
+          const locObj = {
+            id: `geo_${item.id}`,
+            name: item.name,
+            region: regionLabel,
+            lat: Number(item.latitude),
+            lon: Number(item.longitude)
+          };
+
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "px-3 py-1.5 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 text-sky-200 border border-sky-500/30 text-xs font-medium cursor-pointer";
+          btn.textContent = `${item.name} — ${regionLabel} (${locObj.lat.toFixed(2)}°, ${locObj.lon.toFixed(2)}°)`;
+          btn.addEventListener("click", () => {
+            resultsBox.classList.add("hidden");
+            document.getElementById("locationSearchInput").value = "";
+            selectLocation(locObj);
+          });
+          resultsList.appendChild(btn);
+        });
+      } catch (_err) {
+        resultsList.innerHTML = '<span class="text-rose-400">Error al consultar el servicio de búsqueda de localidades.</span>';
+      }
     }
 
     function updateVehicleButtons() {
@@ -421,10 +620,10 @@
       }
     }
 
-    async function fetchSingleModel(model) {
+    async function fetchSingleModel(model, loc) {
       const params = new URLSearchParams({
-        latitude: LAT,
-        longitude: LON,
+        latitude: loc.lat,
+        longitude: loc.lon,
         daily: "precipitation_sum,et0_fao_evapotranspiration,wind_speed_10m_max",
         past_days: "3",
         forecast_days: "16",
@@ -521,7 +720,6 @@
         };
       });
 
-      // Conservamos hasta 2 días anteriores a hoy para contexto histórico reciente
       const pastItems = enriched.filter((d) => d.date < todayIso);
       const lastTwoPast = pastItems.slice(-2);
       const todayAndFuture = enriched.filter((d) => d.date >= todayIso);
@@ -529,10 +727,10 @@
       return combined.length ? combined : enriched.slice(-18);
     }
 
-    async function fetchFiveYearHistory() {
+    async function fetchFiveYearHistory(loc) {
       const endYear = 2025;
       const startYear = 2021;
-      const url = `https://archive-api.open-meteo.com/v1/archive?latitude=${LAT}&longitude=${LON}&start_date=${startYear}-01-01&end_date=${endYear}-12-31&daily=precipitation_sum&timezone=America/Argentina/Buenos_Aires`;
+      const url = `https://archive-api.open-meteo.com/v1/archive?latitude=${loc.lat}&longitude=${loc.lon}&start_date=${startYear}-01-01&end_date=${endYear}-12-31&daily=precipitation_sum&timezone=America/Argentina/Buenos_Aires`;
       const json = await fetchWithTimeout(url, 12000);
       if (!json?.daily?.time || !json?.daily?.precipitation_sum) {
         throw new Error("Histórico inválido");
@@ -557,6 +755,8 @@
     }
 
     function renderUI() {
+      renderLocationButtons();
+      updateLocationHeaderLabels();
       updateVehicleButtons();
       renderModelBadges();
       updateFreshnessLabel();
@@ -564,10 +764,11 @@
       state.days = evaluateForVehicle(state.rawDays, state.vehicle);
       const days = state.days;
       const prof = VEHICLE_PROFILES[state.vehicle];
+      const locName = state.location.name;
 
       if (!days || days.length === 0) {
-        document.getElementById("heroTitle").textContent = "Sin datos disponibles";
-        document.getElementById("heroSummary").textContent = "No se pudo obtener respuesta de los modelos meteorológicos y no existe caché local guardado.";
+        document.getElementById("heroTitle").textContent = `Sin datos disponibles para ${locName}`;
+        document.getElementById("heroSummary").textContent = "No se pudo obtener respuesta de los modelos meteorológicos y no existe caché local guardado para esta localidad.";
         return;
       }
 
@@ -597,29 +798,28 @@
 
       if (anyIntransitableWindow) {
         heroBadge.className = `px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wide ${statusBadgeStyle("INTRANSITABLE")}`;
-        heroBadge.textContent = `Alerta Barro (${prof.label})`;
-        heroTitle.textContent = "Riesgo alto de encajadura en tramo";
-        heroSummary.textContent = `Para ${prof.label}, al menos un día alcanza o supera los ${prof.dangerEff} mm efectivos. Mejor opción cercana: ${bestDay.date} (${bestDay.effectiveWater} mm ef.). Recordá contrastar con la lluvia real de pluviómetro en campo.`;
+        heroBadge.textContent = `Alerta Barro · ${locName}`;
+        heroTitle.textContent = `Riesgo alto de encajadura en ${locName}`;
+        heroSummary.textContent = `Para ${prof.label} en ${locName}, al menos un día alcanza o supera los ${prof.dangerEff} mm efectivos. Mejor opción cercana: ${bestDay.date} (${bestDay.effectiveWater} mm ef.). Contrastá siempre con lluvia real de pluviómetro en el campo.`;
       } else if (anyCautionWindow) {
         heroBadge.className = `px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wide ${statusBadgeStyle("PRECAUCIÓN")}`;
-        heroBadge.textContent = `Precaución (${prof.label})`;
-        heroTitle.textContent = "Transitable con huella blanda";
-        heroSummary.textContent = `Según los modelos consultados para ${prof.label}, no se proyecta barro profundo generalizado, aunque habrá humedad. Día más favorable: ${bestDay.date} (${bestDay.effectiveWater} mm ef.).`;
+        heroBadge.textContent = `Precaución · ${locName}`;
+        heroTitle.textContent = `Transitable con huella blanda en ${locName}`;
+        heroSummary.textContent = `Según los modelos consultados para ${prof.label} en ${locName}, no se proyecta barro profundo generalizado, aunque habrá humedad. Día más favorable: ${bestDay.date} (${bestDay.effectiveWater} mm ef.).`;
       } else {
         heroBadge.className = `px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wide ${statusBadgeStyle("TRANSITABLE")}`;
-        heroBadge.textContent = `Favorable (${prof.label})`;
-        heroTitle.textContent = "Camino firme según modelo de grilla";
-        heroSummary.textContent = `El agua retenida estimada por modelo se mantiene por debajo de ${prof.cautionEff} mm efectivos. Si en el campo reportan lluvia intensa local o barro real, priorizá siempre el dato de terreno.`;
+        heroBadge.textContent = `Favorable · ${locName}`;
+        heroTitle.textContent = `Camino firme según modelo en ${locName}`;
+        heroSummary.textContent = `El agua retenida estimada para ${locName} se mantiene por debajo de ${prof.cautionEff} mm efectivos. Si en el campo reportan lluvia intensa local o barro real, priorizá siempre el dato de terreno.`;
       }
 
       document.getElementById("bestWindowDay").textContent = `${bestDay.date} (${bestDay.effectiveWater} mm)`;
       document.getElementById("maxWindowWater").textContent = `${maxWaterPool.toFixed(1)} mm ef.`;
       document.getElementById("modelConsensus").textContent = `${days[0].modelCount}/${MODELS.length} mod. · ±${maxSpreadPool} mm`;
 
-      // Inspector
       const sel = days[state.selectedIndex];
       const dayTag = sel.isPast ? " · Día previo" : sel.isToday ? " · Hoy" : sel.inWindow ? " · Ventana 4–11" : "";
-      document.getElementById("inspectedDateTitle").textContent = `${sel.date}${dayTag}`;
+      document.getElementById("inspectedDateTitle").textContent = `${sel.date}${dayTag} (${locName})`;
       const inspBadge = document.getElementById("inspectedStatus");
       inspBadge.className = `px-2.5 py-0.5 rounded-full text-xs font-semibold ${statusBadgeStyle(sel.status)}`;
       inspBadge.textContent = sel.status;
@@ -629,7 +829,6 @@
       document.getElementById("inspectedPrev3Rain").textContent = `${sel.prev3Rain.toFixed(1)} mm`;
       document.getElementById("inspectedEt0").textContent = `${sel.et0.toFixed(1)} mm · ${sel.windMax} km/h`;
 
-      // Tabla
       const tbody = document.getElementById("forecastTableBody");
       tbody.innerHTML = "";
       days.forEach((d, idx) => {
@@ -750,7 +949,7 @@
           labels: months,
           datasets: [
             {
-              label: "Precipitación media mensual (mm · 2021–2025)",
+              label: `Precipitación media mensual (${state.location.name} · 2021–2025)`,
               data: monthlyAvg,
               backgroundColor: "rgba(56, 189, 248, 0.65)",
               borderRadius: 6
@@ -773,10 +972,27 @@
 
     async function loadAllData() {
       updateConnectionBadge();
+      const loc = state.location;
+      const cacheKey = getLocationCacheKey(loc);
+
+      state.rawDays = [];
+      state.historyMonthly = null;
+      state.fetchedAt = null;
+
+      try {
+        const cached = JSON.parse(localStorage.getItem(cacheKey) || "null");
+        if (cached && Array.isArray(cached.rawDays) && cached.rawDays.length > 0) {
+          state.rawDays = cached.rawDays;
+          state.fetchedAt = cached.fetchedAt || Date.now();
+          state.historyMonthly = Array.isArray(cached.historyMonthly) ? cached.historyMonthly : null;
+          renderUI();
+        }
+      } catch (_e) {}
+
       for (const m of MODELS) state.modelStatuses[m.id] = "cargando";
       renderModelBadges();
 
-      const results = await Promise.allSettled(MODELS.map((m) => fetchSingleModel(m)));
+      const results = await Promise.allSettled(MODELS.map((m) => fetchSingleModel(m, loc)));
       results.forEach((res, idx) => {
         const mId = MODELS[idx].id;
         state.modelStatuses[mId] = res.status === "fulfilled" ? "ok" : "error";
@@ -786,36 +1002,37 @@
       if (baseSeries.length > 0) {
         state.rawDays = baseSeries;
         state.fetchedAt = Date.now();
+      }
+
+      if (navigator.onLine) {
         try {
-          localStorage.setItem(CACHE_KEY_FORECAST, JSON.stringify({
-            rawDays: state.rawDays,
-            modelStatuses: state.modelStatuses,
-            fetchedAt: state.fetchedAt
-          }));
-        } catch (_e) {}
-      } else {
-        try {
-          const cached = JSON.parse(localStorage.getItem(CACHE_KEY_FORECAST) || "null");
-          if (cached && Array.isArray(cached.rawDays) && cached.rawDays.length > 0) {
-            state.rawDays = cached.rawDays;
-            state.fetchedAt = cached.fetchedAt || Date.now();
-          }
+          const hist = await fetchFiveYearHistory(loc);
+          state.historyMonthly = hist;
         } catch (_e) {}
       }
 
-      try {
-        const histCached = JSON.parse(localStorage.getItem(CACHE_KEY_HISTORY) || "null");
-        if (histCached && Array.isArray(histCached.data) && Date.now() - histCached.ts < 30 * 86400 * 1000) {
-          state.historyMonthly = histCached.data;
-        } else if (navigator.onLine) {
-          const hist = await fetchFiveYearHistory();
-          state.historyMonthly = hist;
-          localStorage.setItem(CACHE_KEY_HISTORY, JSON.stringify({ ts: Date.now(), data: hist }));
-        }
-      } catch (_e) {}
+      if (state.rawDays.length > 0) {
+        try {
+          localStorage.setItem(cacheKey, JSON.stringify({
+            rawDays: state.rawDays,
+            fetchedAt: state.fetchedAt,
+            historyMonthly: state.historyMonthly
+          }));
+        } catch (_e) {}
+      }
 
       renderUI();
     }
+
+    document.getElementById("locationSearchForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const q = document.getElementById("locationSearchInput").value;
+      searchArgentineLocation(q);
+    });
+
+    document.getElementById("btnCloseSearch").addEventListener("click", () => {
+      document.getElementById("searchResultsBox").classList.add("hidden");
+    });
 
     document.querySelectorAll(".veh-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -836,7 +1053,7 @@
       const d = state.days[state.selectedIndex];
       const prof = VEHICLE_PROFILES[state.vehicle];
       if (!d) return;
-      const text = `Monitor Rural Cafferata (10 km · ${prof.label}) - ${d.date}: ${d.status} | Agua ef.: ${d.effectiveWater} mm | Lluvia día: ${d.rain} mm | ET0: ${d.et0} mm. ${d.reason}`;
+      const text = `Monitor Rural · ${state.location.name} (10 km · ${prof.label}) - ${d.date}: ${d.status} | Agua ef.: ${d.effectiveWater} mm | Lluvia día: ${d.rain} mm | ET0: ${d.et0} mm. ${d.reason}`;
       try {
         await navigator.clipboard.writeText(text);
         const btn = document.getElementById("btnShare");
@@ -855,6 +1072,8 @@
     window.addEventListener("offline", updateConnectionBadge);
     setInterval(updateFreshnessLabel, 60000);
 
+    renderLocationButtons();
+    updateLocationHeaderLabels();
     loadAllData();
   </script>
 </body>
